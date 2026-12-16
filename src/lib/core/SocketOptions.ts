@@ -156,6 +156,19 @@ export default interface SocketOptions {
     invokeSendTimeout?: null | number;
     /**
      * @description
+     * Defines how long the client waits for the next ping of the server
+     * before it drops the connection (code 4000), as a multiple of the server's ping interval.
+     * The server tells its ping interval at each connect, so the wait follows the server.
+     * The server waits as long for the client: it drops a client that sent nothing
+     * for two ping intervals. A smaller value notices a dead connection sooner,
+     * but drops the connection whenever the server stands for a moment (e.g., under load).
+     * A value of 1 or less drops connections whose pings come on time.
+     * The same wait applies by the wall clock (checkPingTimeout and reconnectNow).
+     * @default 2
+     */
+    pingTimeoutMultiplier?: number;
+    /**
+     * @description
      * This attachment will be sent to the server when
      * the client is creating his connection and
      * can be accessed from the server-side.

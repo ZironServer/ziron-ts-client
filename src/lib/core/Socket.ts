@@ -19,7 +19,7 @@ import {
     JSONString
 } from "ziron-engine";
 import {Writable} from "../main/utils/Types";
-import {EMPTY_HANDLER} from "../main/utils/Constants";
+import {EMPTY_HANDLER, MAX_TIMEOUT} from "../main/utils/Constants";
 import Deferred from "../main/utils/Deferred";
 import {socketProtocolErrorStatuses,AuthTokenError} from "ziron-errors";
 import {ConnectAbortError, stringifyError} from "../main/Errors";
@@ -243,6 +243,7 @@ export default class Socket {
             connectTimeout: 20000,
             invokeSendTimeout: 3000,
             transmitSendTimeout: null,
+            pingTimeoutMultiplier: 2,
             autoReconnect: {},
             autoResubscribe: true,
             handshakeAttachment: undefined,
@@ -493,7 +494,8 @@ export default class Socket {
 
     /**
      * @description
-     * Drops the open connection when its ping timeout has passed by the wall clock.
+     * Drops the open connection when its ping timeout has passed by the wall clock:
+     * no ping for pingTimeoutMultiplier times the server's ping interval.
      * Timers can stand still while a device sleeps, the wall clock goes on.
      * It is part of reconnectNow.
      * @return If the connection was dropped.
@@ -583,7 +585,7 @@ export default class Socket {
 
             if(socket.readyState !== 1) return;
 
-            this._currentPingTimeout = pingInterval + 2000;
+            this._currentPingTimeout = Math.min(pingInterval * this.options.pingTimeoutMultiplier,MAX_TIMEOUT);
             (this as Writable<Socket>).currentMaxPayloadSize = maxPayloadSize;
             this._updateTransportOptions(maxPayloadSize);
             this._processOpenAuthTokenState(authTokenState);

@@ -9,51 +9,9 @@ Tests of the built reconnect (npm test builds first) against a small server of w
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
-const {WebSocketServer} = require('ws');
-const {Transport} = require('ziron-engine');
 const {Socket} = require('../dist/index');
-
-const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-async function waitUntil(condition, timeout = 3000, message = 'Condition not reached in time.') {
-    const start = Date.now();
-    while(!condition()) {
-        if(Date.now() - start > timeout) throw new Error(message);
-        await sleep(5);
-    }
-}
-
-/**
- * A server that answers the handshake like ziron-server (ConnectionReady)
- * unless ready is false, then the client stays connecting.
- */
-async function startServer(port = 0) {
-    const wss = new WebSocketServer({port, host: '127.0.0.1'});
-    await new Promise(resolve => wss.once('listening', resolve));
-    const server = {
-        port: wss.address().port,
-        connections: 0,
-        sockets: new Set(),
-        ready: true,
-        /** Closes every connection with a close frame of the code. */
-        closeAll(code) {for(const ws of server.sockets) ws.close(code);},
-        /** Cuts every connection without a close frame (1006 on the client). */
-        cutAll() {for(const ws of server.sockets) ws.terminate();},
-        stop() {
-            server.cutAll();
-            return new Promise(resolve => wss.close(() => resolve()));
-        }
-    };
-    wss.on('connection', (ws) => {
-        server.connections++;
-        server.sockets.add(ws);
-        ws.on('close', () => server.sockets.delete(ws));
-        const transport = new Transport({send: (msg) => ws.send(msg), cork: (cb) => cb()}, undefined, true);
-        ws.on('message', (data, isBinary) => transport.emitMessage(isBinary ?
-            data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) : data.toString()));
-        if(server.ready) transport.transmit('#', [60000, 4194304, -1]);
-    });
-    return server;
-}
+const {startServer} = require('./server');
+const {sleep, waitUntil} = require('./wait');
 
 /** A TCP server that cuts every connection at once: each attempt of a client fails. */
 async function startRefuser() {
